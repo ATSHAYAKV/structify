@@ -44,11 +44,11 @@ const io = new Server(server, {
 });
 
 // Make io accessible to routes
-app.set('io', io);
 
 // Initialize socket handlers
-chatSocket(io);
-
+const socketAPI = chatSocket(io);
+app.set('io', io);
+app.set('socketAPI', socketAPI);
 // Mount routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/tasks', require('./routes/taskRoutes'));

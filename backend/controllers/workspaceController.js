@@ -1,6 +1,8 @@
 const Workspace = require('../models/Workspace');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
+const Task = require('../models/Task');
+const Message = require('../models/Message');
 
 /**
  * @desc    Get all workspaces for current user
@@ -47,9 +49,11 @@ const getWorkspace = async (req, res, next) => {
     }
 
     // Check membership
-    const isMember = workspace.members.some(
-      m => m.user._id.toString() === req.user.id
-    ) || workspace.owner._id.toString() === req.user.id;
+    const isMember =
+      workspace.members.some(
+        m => m.user._id.toString() === req.user.id
+      ) ||
+      workspace.owner._id.toString() === req.user.id;
 
     if (!isMember) {
       res.status(403);
@@ -110,7 +114,9 @@ const joinWorkspace = async (req, res, next) => {
   try {
     const { inviteCode } = req.body;
 
-    const workspace = await Workspace.findOne({ inviteCode: inviteCode.toUpperCase() });
+    const workspace = await Workspace.findOne({
+      inviteCode: inviteCode.toUpperCase()
+    });
 
     if (!workspace) {
       res.status(404);
@@ -127,7 +133,12 @@ const joinWorkspace = async (req, res, next) => {
       throw new Error('Already a member of this workspace');
     }
 
-    workspace.members.push({ user: req.user.id, role: 'member' });
+    // Add user to workspace
+    workspace.members.push({
+      user: req.user.id,
+      role: 'member'
+    });
+
     await workspace.save();
 
     // Add workspace to user
@@ -139,15 +150,25 @@ const joinWorkspace = async (req, res, next) => {
       .populate('owner', 'name email avatar')
       .populate('members.user', 'name email avatar');
 
-    // Notify workspace owner
-    await Notification.create({
+    // Create notification
+    const notification = await Notification.create({
       recipient: workspace.owner,
       type: 'workspace_update',
       title: 'New Member Joined',
       message: `${req.user.name} joined "${workspace.name}"`,
       link: `/workspace/${workspace._id}`,
-      relatedWorkspace: workspace._id
+      relatedWorkspace: workspace._id,
     });
+
+    // SEND LIVE NOTIFICATION
+    const socketAPI = req.app.get('socketAPI');
+
+    if (socketAPI) {
+      socketAPI.sendToUser(
+        workspace.owner.toString(),
+        notification
+      );
+    }
 
     res.status(200).json({
       success: true,
@@ -177,14 +198,19 @@ const updateWorkspace = async (req, res, next) => {
       m => m.user.toString() === req.user.id
     );
 
-    if (workspace.owner.toString() !== req.user.id && (!memberRecord || memberRecord.role !== 'admin')) {
+    if (
+      workspace.owner.toString() !== req.user.id &&
+      (!memberRecord || memberRecord.role !== 'admin')
+    ) {
       res.status(403);
       throw new Error('Not authorized to update this workspace');
     }
 
     const { name, description, icon, color } = req.body;
+
     if (name) workspace.name = name;
-    if (description !== undefined) workspace.description = description;
+    if (description !== undefined)
+      workspace.description = description;
     if (icon) workspace.icon = icon;
     if (color) workspace.color = color;
 
@@ -203,4 +229,217 @@ const updateWorkspace = async (req, res, next) => {
   }
 };
 
-module.exports = { getWorkspaces, getWorkspace, createWorkspace, joinWorkspace, updateWorkspace };
+/**
+ * @desc    Update member role (owner only)
+ * @route   PUT /api/workspaces/:id/members/:userId/role
+ * @access  Private (Owner only)
+ */
+const updateMemberRole = async (req, res, next) => {
+  try {
+    const { id, userId } = req.params;
+    const { role } = req.body;
+
+    if (!['admin', 'member', 'viewer'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Invalid role. Must be: admin, member, or viewer'
+      });
+    }
+
+    const workspace = await Workspace.findById(id);
+
+    if (!workspace) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workspace not found'
+      });
+    }
+
+    // Cannot change owner's role
+    if (workspace.owner.toString() === userId) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Cannot change the workspace owner\'s role'
+      });
+    }
+
+    const memberIndex = workspace.members.findIndex(
+      m => m.user.toString() === userId
+    );
+
+    if (memberIndex === -1) {
+      return res.status(404).json({
+        success: false,
+        message: 'Member not found'
+      });
+    }
+
+    const oldRole =
+      workspace.members[memberIndex].role;
+
+    workspace.members[memberIndex].role = role;
+
+    await workspace.save();
+
+    // Notify user about role change
+    const notification = await Notification.create({
+      recipient: userId,
+      type: 'workspace_update',
+      title: 'Role Updated',
+      message: `Your role in "${workspace.name}" changed from ${oldRole} to ${role}`,
+      link: `/workspace/${id}`,
+      relatedWorkspace: id,
+    });
+
+    // SEND LIVE NOTIFICATION
+    const socketAPI = req.app.get('socketAPI');
+
+    if (socketAPI) {
+      socketAPI.sendToUser(userId, notification);
+    }
+
+    const populated = await Workspace.findById(id)
+      .populate('owner', 'name email avatar')
+      .populate(
+        'members.user',
+        'name email avatar isOnline'
+      );
+
+    res.status(200).json({
+      success: true,
+      data: populated
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * @desc    Remove member from workspace (owner only)
+ * @route   DELETE /api/workspaces/:id/members/:userId
+ * @access  Private (Owner only)
+ */
+const removeMember = async (req, res, next) => {
+  try {
+    const { id, userId } = req.params;
+
+    const workspace = await Workspace.findById(id);
+
+    if (!workspace) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workspace not found'
+      });
+    }
+
+    // Cannot remove owner
+    if (workspace.owner.toString() === userId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot remove the workspace owner'
+      });
+    }
+
+    const memberExists = workspace.members.some(
+      m => m.user.toString() === userId
+    );
+
+    if (!memberExists) {
+      return res.status(404).json({
+        success: false,
+        message: 'Member not found'
+      });
+    }
+
+    workspace.members = workspace.members.filter(
+      m => m.user.toString() !== userId
+    );
+
+    await workspace.save();
+
+    // Remove workspace from user
+    await User.findByIdAndUpdate(userId, {
+      $pull: { workspaces: id }
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Member removed successfully'
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * @desc    Delete workspace (owner only)
+ * @route   DELETE /api/workspaces/:id
+ * @access  Private (Owner only)
+ */
+const deleteWorkspace = async (req, res, next) => {
+  try {
+    const workspace = await Workspace.findById(
+      req.params.id
+    );
+
+    if (!workspace) {
+      return res.status(404).json({
+        success: false,
+        message: 'Workspace not found'
+      });
+    }
+
+    // Delete related data
+    await Task.deleteMany({
+      workspace: req.params.id
+    });
+
+    await Message.deleteMany({
+      workspace: req.params.id
+    });
+
+    await Notification.deleteMany({
+      relatedWorkspace: req.params.id
+    });
+
+    // Remove workspace from users
+    const memberIds = workspace.members.map(
+      m => m.user
+    );
+
+    await User.updateMany(
+      {
+        _id: {
+          $in: [...memberIds, workspace.owner]
+        }
+      },
+      {
+        $pull: {
+          workspaces: req.params.id
+        }
+      }
+    );
+
+    await workspace.deleteOne();
+
+    res.status(200).json({
+      success: true,
+      message: 'Workspace deleted successfully'
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = {
+  getWorkspaces,
+  getWorkspace,
+  createWorkspace,
+  joinWorkspace,
+  updateWorkspace,
+  updateMemberRole,
+  removeMember,
+  deleteWorkspace,
+};

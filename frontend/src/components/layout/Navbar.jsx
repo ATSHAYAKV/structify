@@ -11,6 +11,7 @@ import { AuthContext } from '../../context/AuthContext';
 import Avatar from '../common/Avatar';
 import { formatRelativeTime } from '../../utils/helpers';
 import API from '../../api/axios';
+import { useSocket } from '../../hooks/useSocket';
 
 /**
  * Top navigation bar
@@ -31,6 +32,23 @@ const Navbar = ({ onToggleSidebar }) => {
     const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, []);
+  const { socket, liveNotifications } = useSocket(user?._id);
+
+// Add useEffect to merge live notifications
+useEffect(() => {
+  if (liveNotifications.length > 0) {
+    setNotifications(prev => {
+      const merged = [...liveNotifications, ...prev];
+      // Remove duplicates by _id
+      const unique = merged.filter((n, i, arr) => 
+        arr.findIndex(x => x._id === n._id) === i
+      );
+      return unique.slice(0, 20);
+    });
+    setUnreadCount(prev => prev + liveNotifications.filter(n => !n.isRead).length);
+  }
+}, [liveNotifications]);
+
 
   const fetchNotifications = async () => {
     try {

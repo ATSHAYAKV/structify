@@ -125,17 +125,25 @@ const createTask = async (req, res, next) => {
     });
 
     // If assigned, create notification
-    if (assignee && assignee !== req.user.id) {
-      await Notification.create({
-        recipient: assignee,
-        type: 'task_assigned',
-        title: 'New Task Assigned',
-        message: `${req.user.name} assigned you to "${title}"`,
-        link: `/workspace/${workspace}`,
-        relatedTask: task._id,
-        relatedWorkspace: workspace
-      });
-    }
+    // In createTask function, replace the notification creation section:
+if (assignee && assignee !== req.user.id) {
+  const notification = await Notification.create({
+    recipient: assignee,
+    type: 'task_assigned',
+    title: 'New Task Assigned',
+    message: `${req.user.name} assigned you to "${title}"`,
+    link: `/workspace/${workspace}`,
+    relatedTask: task._id,
+    relatedWorkspace: workspace,
+  });
+
+  // SEND LIVE NOTIFICATION VIA SOCKET
+  const populatedNotification = await Notification.findById(notification._id);
+  const socketAPI = req.app.get('socketAPI');
+  if (socketAPI) {
+    socketAPI.sendToUser(assignee, populatedNotification);
+  }
+}
 
     const populated = await Task.findById(task._id)
       .populate('assignee', 'name email avatar')
