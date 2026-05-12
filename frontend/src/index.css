@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-gray-200;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-800 font-sans;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400;
+  }
+}
+
+@layer components {
+  /* Glassmorphism card */
+  .glass-card {
+    @apply bg-white/70 backdrop-blur-md border border-white/20 shadow-lg rounded-2xl;
+  }
+
+  .glass-card-dark {
+    @apply bg-gray-800/70 backdrop-blur-md border border-gray-700/20 shadow-lg rounded-2xl;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-primary-500 to-primary-700 bg-clip-text text-transparent;
+  }
+
+  /* Custom button styles */
+  .btn-primary {
+    @apply bg-gradient-to-r from-primary-500 to-primary-700 text-white px-6 py-2.5 rounded-xl
+           shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200
+           font-medium text-sm;
+  }
+
+  .btn-secondary {
+    @apply bg-white/80 backdrop-blur-sm text-gray-700 px-6 py-2.5 rounded-xl
+           border border-gray-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5
+           transition-all duration-200 font-medium text-sm;
+  }
+
+  /* Input styling */
+  .input-field {
+    @apply w-full px-4 py-3 rounded-xl border border-gray-200 bg-white/80 backdrop-blur-sm
+           focus:ring-2 focus:ring-primary-400 focus:border-transparent outline-none
+           transition-all duration-200 text-sm placeholder-gray-400;
+  }
+}
+
+/* Kanban column scroll */
+.kanban-column {
+  @apply overflow-y-auto max-h-[calc(100vh-280px)];
+}
+
+/* Drag and drop styles */
+.dragging {
+  @apply opacity-50 rotate-2 scale-105 shadow-2xl;
+}
