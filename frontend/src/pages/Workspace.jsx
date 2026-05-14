@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import VideoCall from '../components/video/VideoCall';
 import {
   HiOutlineViewColumns,
   HiOutlineChatBubbleLeftRight,
@@ -37,6 +38,7 @@ const Workspace = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', description: '', icon: '', color: '' });
+  const [showVideoCall, setShowVideoCall] = useState(false);
 
   useEffect(() => {
     loadWorkspaceData();
@@ -189,6 +191,9 @@ const handleDeleteWorkspace = async () => {
           >
             Chat
           </Button>
+          <Button variant="secondary" size="sm" onClick={() => setShowVideoCall(true)}>
+            📹 Call
+            </Button>
         </div>
       </div>
 
@@ -388,7 +393,6 @@ const handleDeleteWorkspace = async () => {
           </div>
         </Card>
       </div>
-
       {/* Join Workspace Modal */}
       <Modal
         isOpen={showInviteModal}
@@ -399,6 +403,7 @@ const handleDeleteWorkspace = async () => {
           <p className="text-sm text-gray-500">
             Enter an invite code shared by a workspace owner to join their workspace.
           </p>
+
           <Input
             label="Invite Code"
             value={joinCode}
@@ -407,16 +412,35 @@ const handleDeleteWorkspace = async () => {
             icon={HiOutlineLink}
             autoFocus
           />
+
           <div className="flex gap-3">
             <Button type="submit" className="flex-1" disabled={!joinCode.trim()}>
               Join Workspace
             </Button>
-            <Button type="button" variant="secondary" onClick={() => { setShowInviteModal(false); setJoinCode(''); }}>
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setShowInviteModal(false);
+                setJoinCode('');
+              }}
+            >
               Cancel
             </Button>
           </div>
         </form>
       </Modal>
+
+      {showVideoCall && (
+        <VideoCall
+          workspaceId={id}
+          userId={user?._id}
+          userName={user?.name}
+          onClose={() => setShowVideoCall(false)}
+        />
+      )}
+
     </motion.div>
   );
 };
