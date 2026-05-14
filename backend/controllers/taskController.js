@@ -84,14 +84,13 @@ const getTask = async (req, res, next) => {
  */
 const createTask = async (req, res, next) => {
   try {
-    const { title, description, status, priority, labels, dueDate, assignee, workspace } = req.body;
+        const { title, description, status, priority, labels, dueDate, assignee, workspace, attachments } = req.body;
 
     if (!workspace) {
       res.status(400);
       throw new Error('Workspace is required');
     }
 
-    // Check workspace membership
     const ws = await Workspace.findById(workspace);
     if (!ws) {
       res.status(404);
@@ -121,7 +120,8 @@ const createTask = async (req, res, next) => {
       assignee,
       workspace,
       createdBy: req.user.id,
-      order: highestOrder ? highestOrder.order + 1 : 0
+      attachments: attachments || [],
+      order: highestOrder ? highestOrder.order + 1 : 0 
     });
 
     // If assigned, create notification

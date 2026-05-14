@@ -12,6 +12,7 @@ import {
 } from 'react-icons/hi2';
 import { WorkspaceContext } from '../context/WorkspaceContext';
 import { AuthContext } from '../context/AuthContext';
+import { HiOutlinePencil, HiOutlineTrash } from 'react-icons/hi2';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import Avatar from '../components/common/Avatar';
@@ -33,6 +34,9 @@ const Workspace = () => {
   const [copied, setCopied] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [recentTasks, setRecentTasks] = useState([]);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', description: '', icon: '', color: '' });
 
   useEffect(() => {
     loadWorkspaceData();
@@ -89,6 +93,22 @@ const Workspace = () => {
       alert(error.response?.data?.message || 'Invalid invite code');
     }
   };
+  const handleUpdateWorkspace = async (e) => {
+  e.preventDefault();
+  try {
+    await API.put(`/workspaces/${id}`, editForm);
+    setShowEditModal(false);
+    loadWorkspaceData();
+  } catch (error) { alert('Failed to update workspace'); }
+};
+
+const handleDeleteWorkspace = async () => {
+  try {
+    await API.delete(`/workspaces/${id}`);
+    navigate('/dashboard');
+  } catch (error) { alert('Failed to delete workspace'); }
+};
+
 
   const copyInviteCode = () => {
     if (currentWorkspace?.inviteCode) {

@@ -29,6 +29,16 @@ const taskSchema = new mongoose.Schema(
         trim: true
       }
     ],
+    attachments: [
+  {
+    filename: String,
+    originalName: String,
+    url: String,
+    size: Number,
+    mimetype: String,
+    uploadedAt: { type: Date, default: Date.now }
+  }
+],
     dueDate: {
       type: Date
     },

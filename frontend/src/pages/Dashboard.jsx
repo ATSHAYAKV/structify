@@ -19,6 +19,7 @@ import Button from '../components/common/Button';
 import Modal from '../components/common/Modal';
 import Input from '../components/common/Input';
 import Spinner from '../components/common/Spinner';
+import FilesCard from '../components/dashboard/FilesCard';
 import API from '../api/axios';
 
 const Dashboard = () => {
@@ -289,6 +290,10 @@ const Dashboard = () => {
         <div>
           <ActivityFeed activities={recentActivity} />
         </div>
+      </div>
+      {/* ADD THIS - All Files Section */}
+      <div className="mt-6">
+        <FilesCard />
       </div>
 
       {/* Workspaces */}

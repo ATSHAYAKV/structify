@@ -45,3 +45,7 @@ mongo_data/
 # Temporary files
 *.tmp
 *.temp
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
